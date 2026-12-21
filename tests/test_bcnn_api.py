@@ -302,6 +302,21 @@ class TestReadingsFlow:
         cold_device = next(d for d in cached if d.device_number == "12345678")
         assert cold_device.formatter == ("5", "3")
 
+    async def test_quoted_meter_mask(self, authed_api: BCNNApi) -> None:
+        page = _fixture("readings_page.html").replace(
+            "cabinet_change(5.3, this, 110.456)",
+            "cabinet_change('99999.999', 0, 120.830, this);",
+        )
+        with aioresponses() as mocked:
+            mocked.get(READINGS_URL, body=page)
+            mocked.post(READINGS_URL, body=page, repeat=True)
+            meters = await authed_api.get_information_on_water_meters("123456789")
+
+        assert meters[0]["formatter"] == ("99999", "999")
+        assert meters[1]["formatter"] == ("5", "3")
+        cold = next(d for d in authed_api.devices["123456789"] if d.device_number == "12345678")
+        assert cold.send_value() == "00110.456"
+
     async def test_get_information_clears_devices_between_calls(self, authed_api: BCNNApi) -> None:
         with aioresponses() as mocked:
             mocked.get(READINGS_URL, body=_fixture("readings_page.html"), repeat=True)

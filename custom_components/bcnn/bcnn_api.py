@@ -341,12 +341,16 @@ class BCNNApi:
                 raise BCNNParseError(
                     f"Не найден input[onchange] для счётчика {device_number!r} — структура сайта изменилась"
                 )
-            match = re.match(r"cabinet_change\((\d+\.\d+)", cabinet_change["onchange"])
+            # Center-SBK serves both numeric and quoted masks.
+            match = re.match(
+                r"""^\s*cabinet_change\s*\(\s*(['"]?)(\d+\.\d+)\1\s*[,)]""",
+                cabinet_change["onchange"],
+            )
             if match is None:
                 raise BCNNParseError(
                     f"Неожиданный формат onchange для счётчика {device_number!r}: {cabinet_change['onchange']!r}"
                 )
-            formatter = tuple(match.group(1).split("."))
+            formatter = tuple(match.group(2).split("."))
 
             water_meters.append(
                 {
